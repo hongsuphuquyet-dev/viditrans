@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VidiTrans AI - Dịch Trực Tiếp Từ Video</title>
+
+    <!-- Tải font chữ Inter từ Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- ==================== THANH TIÊU ĐỀ (HEADER) ==================== -->
+    <header class="sticky top-0 z-40 w-full backdrop-blur-xl bg-slate-950/85 border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo thương hiệu -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+                    <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-white leading-none">
+                        VidiTrans <span class="text-indigo-400">AI</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 mt-0.5">Dịch phụ đề & lời thoại video trực tiếp</p>
+                </div>
+            </div>
+
+            <!-- Bộ chuyển chế độ nguồn: Video từ máy / Micro trực tiếp -->
+            <div class="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800">
+                <button id="mode-video-btn" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow-sm transition-all">
+                    🎬 Video từ máy
+                </button>
+                <button id="mode-mic-btn" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all">
+                    🎤 Nghe trực tiếp
+                </button>
+            </div>
+
+            <!-- Chọn ngôn ngữ nguồn & đích -->
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <select id="source-lang" aria-label="Ngôn ngữ gốc" class="bg-slate-900 border border-slate-700/80 text-slate-200 text-xs sm:text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="Auto-detect" selected>Tự động nhận diện</option>
+                    <option value="English">Tiếng Anh</option>
+                    <option value="Chinese">Tiếng Trung</option>
+                    <option value="Japanese">Tiếng Nhật</option>
+                    <option value="Korean">Tiếng Hàn</option>
+                    <option value="Vietnamese">Tiếng Việt</option>
+                    <option value="French">Tiếng Pháp</option>
+                </select>
+                <span class="text-slate-500 text-sm font-bold">→</span>
+                <select id="target-lang" aria-label="Ngôn ngữ đích" class="bg-slate-900 border border-indigo-500/50 text-indigo-300 font-medium text-xs sm:text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="Vietnamese" selected>Tiếng Việt</option>
+                    <option value="English">Tiếng Anh</option>
+                    <option value="Japanese">Tiếng Nhật</option>
+                    <option value="Korean">Tiếng Hàn</option>
+                    <option value="Chinese">Tiếng Trung</option>
+                    <option value="French">Tiếng Pháp</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== KHU VỰC LÀM VIỆC CHÍNH ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- CỘT TRÁI: TRÌNH PHÁT VIDEO / MICRO & BẢNG ĐIỀU KHIỂN -->
+        <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+
+            <!-- KHUNG CHẾ ĐỘ VIDEO -->
+            <div id="video-stage" class="relative w-full aspect-video rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl flex items-center justify-center group">
+
+                <!-- Vùng tải video lên (hiện khi chưa chọn video) -->
+                <div id="upload-prompt" class="flex flex-col items-center justify-center text-center p-6 sm:p-10 w-full h-full cursor-pointer hover:bg-slate-800/40 transition-colors">
+                    <div class="w-16 h-16 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 mb-4">
+                        <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                    </div>
+                    <h2 class="text-lg sm:text-xl font-bold text-white mb-1.5">Chọn hoặc kéo thả video vào đây</h2>
+                    <p class="text-xs sm:text-sm text-slate-400 max-w-md mb-5">
+                        Hỗ trợ MP4, WebM, MOV (khuyên dùng dưới 15MB để xử lý tự động nhanh nhất). App sẽ tự động dịch và xuất ra video có sẵn bản dịch bên trong.
+                    </p>
+                    <label for="video-file-input" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold cursor-pointer shadow-lg shadow-indigo-600/25 transition-all">
+                        Chọn tệp video
+                    </label>
+                    <input id="video-file-input" type="file" accept="video/*" class="hidden">
+                </div>
+
+                <!-- Trình phát Video thực tế -->
+                <video id="video-player" class="hidden w-full h-full object-contain bg-black" controls playsinline crossorigin="anonymous"></video>
+
+                <!-- Lớp phủ tiến trình Tự Động Xử Lý & Xuất Video Có Bản Dịch -->
+                <div id="auto-process-overlay" class="hidden absolute inset-0 z-30 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+                    <div class="w-14 h-14 rounded-2xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center mb-4">
+                        <svg class="w-7 h-7 text-indigo-400 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                    </div>
+                    <h3 id="process-title" class="text-base sm:text-lg font-bold text-white mb-1">Đang tự động xử lý video...</h3>
+                    <p id="process-desc" class="text-xs sm:text-sm text-slate-400 max-w-md mb-4">Bước 1/2: AI đang nghe và dịch toàn bộ lời thoại trong video</p>
+                    <div class="w-full max-w-sm bg-slate-800 rounded-full h-2.5 overflow-hidden mb-2">
+                        <div id="process-bar" class="bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 h-full rounded-full transition-all duration-300" style="width: 15%"></div>
+                    </div>
+                    <span id="process-percent" class="text-xs font-mono text-indigo-300 mb-4">15%</span>
+                    <div class="flex items-center gap-2">
+                        <button id="resume-render-btn" type="button" class="hidden px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg">
+                            ▶ Tiếp tục xuất video
+                        </button>
+                        <button id="cancel-process-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold">
+                            Hủy xử lý
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Nhãn trạng thái dịch trực tiếp (góc trên trái) -->
+                <div id="live-status-pill" class="hidden absolute top-3 left-3 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-slate-700/70 text-xs font-semibold">
+                    <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                    <span id="status-text" class="text-slate-100">Sẵn sàng</span>
+                </div>
+
+                <!-- Nút đổi video nhanh (góc trên phải) -->
+                <button id="change-video-btn" type="button" class="hidden absolute top-3 right-3 z-20 px-3 py-1.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 backdrop-blur-md border border-slate-700/70 text-xs font-medium text-slate-200 transition-colors">
+                    Đổi video khác
+                </button>
+
+                <!-- Lớp phụ đề trực tiếp nổi trên video (Subtitle Overlay) -->
+                <div id="subtitle-overlay" class="hidden absolute bottom-12 sm:bottom-14 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-2xl pointer-events-none text-center transition-all">
+                    <div class="inline-block px-4 py-2.5 rounded-2xl bg-black/75 backdrop-blur-md border border-white/10 shadow-2xl">
+                        <p id="sub-original" class="text-xs sm:text-sm text-slate-300/90 leading-snug mb-1"></p>
+                        <p id="sub-translated" class="text-sm sm:text-lg font-bold text-amber-300 leading-snug drop-shadow"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KHUNG CHẾ ĐỘ MICRO TRỰC TIẾP (Dịch video ngoài: YouTube, TV, hội thoại) -->
+            <div id="mic-stage" class="hidden relative w-full aspect-video rounded-2xl overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950/40 to-slate-900 border border-slate-800 shadow-2xl flex flex-col items-center justify-between p-6 text-center">
+                <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-950/70 border border-slate-700/80 text-xs font-semibold">
+                    <span id="mic-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                    <span id="mic-status-text" class="text-slate-300">Chế độ nghe âm thanh từ video bên ngoài (YouTube, TV...)</span>
+                </div>
+
+                <!-- Canvas vẽ sóng âm thanh trực tiếp -->
+                <div class="w-full max-w-lg h-28 flex items-center justify-center my-2">
+                    <canvas id="waveform-canvas" class="w-full h-full rounded-xl"></canvas>
+                </div>
+
+                <!-- Hiển thị bản dịch trực tiếp ở chế độ Micro -->
+                <div class="w-full max-w-xl bg-slate-950/75 border border-slate-800 rounded-2xl p-4 min-h-[84px] flex flex-col justify-center">
+                    <p id="mic-sub-original" class="text-xs text-slate-400 mb-1">Nhấn "Bắt đầu dịch trực tiếp" và mở video bạn muốn dịch...</p>
+                    <p id="mic-sub-translated" class="text-base sm:text-lg font-bold text-indigo-300">Bản dịch sẽ xuất hiện tại đây</p>
+                </div>
+            </div>
+
+            <!-- THANH ĐIỀU KHIỂN DỊCH TRỰC TIẾP -->
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-col gap-4">
+                <!-- Khung hiển thị Video Thành Phẩm (đã gắn sẵn bản dịch trong video) -->
+                <div id="exported-video-card" class="hidden rounded-xl bg-emerald-950/35 border border-emerald-500/40 p-4 flex flex-col gap-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                            <h3 class="text-sm font-bold text-emerald-300">🎬 Video đã có bản dịch hoàn tất!</h3>
+                        </div>
+                        <a id="download-translated-video-btn" href="#" download="video-da-dich.webm" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-emerald-600/20 transition-all">
+                            ⬇️ Tải video đã dịch về máy
+                        </a>
+                    </div>
+                    <video id="exported-video-player" class="w-full rounded-xl bg-black max-h-[360px] border border-slate-800" controls playsinline></video>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Nút tự động dịch & xuất video mới có sẵn bản dịch -->
+                    <button id="auto-render-btn" type="button" class="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm shadow-lg shadow-emerald-600/25 transition-all active:scale-[0.98]">
+                        <span>🎬</span>
+                        <span>Tự động dịch & Xuất video</span>
+                    </button>
+
+                    <!-- Nút chính: Bắt đầu / Dừng dịch trực tiếp -->
+                    <button id="toggle-live-btn" type="button" class="flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition-all active:scale-[0.98]">
+                        <span id="live-btn-icon">▶</span>
+                        <span id="live-btn-label">Dịch trực tiếp (Live)</span>
+                    </button>
+
+                    <!-- Nút phụ: Quét chữ ngay trên khung hình hiện tại -->
+                    <button id="scan-frame-btn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-sm transition-all active:scale-[0.98]">
+                        📸 Quét chữ
+                    </button>
+                </div>
+
+                <!-- Tùy chọn nâng cao: Lồng tiếng AI, Nhịp dịch, Quét cả hình ảnh -->
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800/80 text-xs sm:text-sm">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <!-- Bật/Tắt đọc lồng tiếng AI (TTS) -->
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            <input id="tts-toggle" type="checkbox" class="w-4 h-4 rounded accent-indigo-500 cursor-pointer">
+                            <span class="text-slate-300 font-medium">🔊 Đọc bản dịch (AI Voice)</span>
+                        </label>
+
+                        <!-- Tùy chọn gửi kèm khung hình để đọc phụ đề cứng trong video -->
+                        <label id="include-frame-wrap" class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            <input id="include-frame-toggle" type="checkbox" checked class="w-4 h-4 rounded accent-indigo-500 cursor-pointer">
+                            <span class="text-slate-300 font-medium">👁️ Kết hợp đọc chữ trên hình</span>
+                        </label>
+                    </div>
+
+                    <!-- Phong cách dịch & Nhịp lấy mẫu dịch -->
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-slate-400">Phong cách:</span>
+                            <select id="translation-style" aria-label="Phong cách dịch" class="bg-slate-950 border border-amber-500/40 text-amber-200 rounded-lg px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                <option value="auto" selected>✨ Tự động (Chuẩn Hán-Việt)</option>
+                                <option value="ancient">🏯 Cổ trang / Tiên hiệp / Kiếm hiệp</option>
+                                <option value="modern">💬 Hiện đại / Đời thường</option>
+                            </select>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <span class="text-slate-400">Nhịp dịch:</span>
+                            <select id="chunk-interval" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="4000">Nhanh (4 giây)</option>
+                                <option value="6000" selected>Cân bằng (6 giây)</option>
+                                <option value="8000">Đầy đủ câu (8 giây)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CỘT PHẢI: LỊCH SỬ PHỤ ĐỀ & TÓM TẮT AI -->
+        <aside class="lg:col-span-5 xl:col-span-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-col h-[520px] lg:h-[620px] overflow-hidden">
+            <!-- Đầu mục danh sách phụ đề -->
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                        📜 Phụ đề trực tiếp
+                        <span id="transcript-count" class="px-2 py-0.5 text-xs rounded-full bg-indigo-500/20 text-indigo-300 font-semibold">0</span>
+                    </h2>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="copy-all-btn" type="button" title="Sao chép toàn bộ bản dịch" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium transition-colors">
+                        📋 Chép
+                    </button>
+                    <button id="export-srt-btn" type="button" title="Tải xuống tệp phụ đề .SRT" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium transition-colors">
+                        ⬇ .SRT
+                    </button>
+                    <button id="clear-log-btn" type="button" title="Xóa lịch sử" class="p-2 rounded-lg bg-slate-800 hover:bg-rose-950/70 text-slate-400 hover:text-rose-400 text-xs font-medium transition-colors">
+                        🗑️
+                    </button>
+                </div>
+            </div>
+
+            <!-- Danh sách các câu đã dịch -->
+            <div id="transcript-list" class="flex-1 overflow-y-auto p-4 space-y-3 scroll-smooth">
+                <div id="empty-transcript" class="h-full flex flex-col items-center justify-center text-center px-4 text-slate-500">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-800/80 flex items-center justify-center mb-3 text-xl">💬</div>
+                    <p class="text-sm font-medium text-slate-400">Chưa có đoạn dịch nào</p>
+                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                        Tải video lên và nhấn <strong>Bắt đầu dịch trực tiếp</strong>, hoặc chuyển sang chế độ <strong>Nghe trực tiếp</strong> để dịch video từ nguồn ngoài.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Chân khung: Nút Tóm tắt nội dung bằng AI -->
+            <div class="p-3.5 border-t border-slate-800 bg-slate-950/60">
+                <button id="summarize-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-indigo-600/20 hover:border-indigo-500/50 border border-slate-700 text-indigo-300 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all">
+                    ✨ Tóm tắt nội dung đã dịch bằng AI
+                </button>
+            </div>
+        </aside>
+    </main>
+
+    <!-- ==================== CỬA SỔ TÓM TẮT AI (MODAL) ==================== -->
+    <div id="summary-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">✨ Tóm tắt nội dung video</h3>
+                <button id="close-summary-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+            </div>
+            <div id="summary-content" class="p-5 text-sm text-slate-200 leading-relaxed max-h-[60vh] overflow-y-auto whitespace-pre-line">
+                Đang tổng hợp...
+            </div>
+            <div class="p-3.5 border-t border-slate-800 flex justify-end">
+                <button id="copy-summary-btn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+                    Sao chép bản tóm tắt
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== THÔNG BÁO NỔI (TOAST) ==================== -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none max-w-sm w-[calc(100%-2.5rem)] sm:w-auto">
+        <div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl">
+            <span id="toast-icon" class="text-lg">ℹ️</span>
+            <p id="toast-message" class="text-xs sm:text-sm font-medium text-slate-100"></p>
+        </div>
+    </div>
+
+    <!-- Canvas ẩn dùng để chụp khung hình từ video -->
+    <canvas id="capture-canvas" class="hidden"></canvas>
+    <!-- Canvas ẩn dùng để vẽ khung hình kèm phụ đề xuất video -->
+    <canvas id="render-canvas" class="hidden"></canvas>
+
+    <!-- ==================== MÃ JAVASCRIPT XỬ LÝ DỊCH VIDEO & GEMINI API ==================== -->
+    <script>
+        /**
+         * Cấu hình Gemini API (để trống apiKey để hệ thống tự động cấp phát khi chạy)
+         */
+        const apiKey = "";
+        const GEMINI_TEXT_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const GEMINI_TTS_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+        /**
+         * Trạng thái ứng dụng
+         */
+        const AppState = {
+            mode: 'video', // 'video' | 'mic'
+            isLive: false,
+            isProcessingChunk: false,
+            isAutoProcessing: false,
+            cancelAutoRequested: false,
+            currentVideoFile: null,
+            exportedVideoUrl: null,
+            videoLoaded: false,
+            transcripts: [], // { id, timeSec, endSec, timeLabel, original, translated, sourceType }
+            audioCtx: null,
+            mediaSourceNode: null,
+            mediaDestNode: null,
+            micStream: null,
+            analyser: null,
+            waveformRAF: null,
+            activeRecorder: null,
+            chunkTimer: null,
+            ttsQueue: [],
+            isSpeaking: false,
+            currentAudioEl: null
+        };
+
+        // Tham chiếu phần tử DOM
+        const el = {
+            modeVideoBtn: document.getElementById('mode-video-btn'),
+            modeMicBtn: document.getElementById('mode-mic-btn'),
+            sourceLang: document.getElementById('source-lang'),
+            targetLang: document.getElementById('target-lang'),
+            videoStage: document.getElementById('video-stage'),
+            micStage: document.getElementById('mic-stage'),
+            uploadPrompt: document.getElementById('upload-prompt'),
+            videoFileInput: document.getElementById('video-file-input'),
+            videoPlayer: document.getElementById('video-player'),
+            changeVideoBtn: document.getElementById('change-video-btn'),
+            liveStatusPill: document.getElementById('live-status-pill'),
+            statusDot: document.getElementById('status-dot'),
+            statusText: document.getElementById('status-text'),
+            subtitleOverlay: document.getElementById('subtitle-overlay'),
+            subOriginal: document.getElementById('sub-original'),
+            subTranslated: document.getElementById('sub-translated'),
+            micDot: document.getElementById('mic-dot'),
+            micStatusText: document.getElementById('mic-status-text'),
+            micSubOriginal: document.getElementById('mic-sub-original'),
+            micSubTranslated: document.getElementById('mic-sub-translated'),
+            waveformCanvas: document.getElementById('waveform-canvas'),
+            toggleLiveBtn: document.getElementById('toggle-live-btn'),
+            liveBtnIcon: document.getElementById('live-btn-icon'),
+            liveBtnLabel: document.getElementById('live-btn-label'),
+            scanFrameBtn: document.getElementById('scan-frame-btn'),
+            ttsToggle: document.getElementById('tts-toggle'),
+            includeFrameToggle: document.getElementById('include-frame-toggle'),
+            includeFrameWrap: document.getElementById('include-frame-wrap'),
+            translationStyle: document.getElementById('translation-style'),
+            chunkInterval: document.getElementById('chunk-interval'),
+            transcriptList: document.getElementById('transcript-list'),
+// ... existing code ... -->
+        /* ==================== GEMINI DỊCH ĐA PHƯƠNG THỨC (ÂM THANH + HÌNH ẢNH) ==================== */
+
+        /**
+         * Tạo quy tắc văn phong & xử lý tiếng Trung tự nhiên (tên riêng Hán-Việt, thuật ngữ cổ trang)
+         */
+        function getTranslationStyleInstructions(srcLang, tgtLang) {
+            const style = el.translationStyle ? el.translationStyle.value : 'auto';
+            const isChineseToViet = (srcLang === 'Chinese' || srcLang === 'Auto-detect') && tgtLang === 'Vietnamese';
+
+            let rules = '';
+            if (isChineseToViet) {
+                rules += `
+QUY TẮC DỊCH TIẾNG TRUNG SANG TIẾNG VIỆT TỰ NHIÊN (BẮT BUỘC TUÂN THỦ):
+1. Tên riêng (tên người, họ tên, địa danh, triều đại, môn phái, chức danh, tên chiêu thức, pháp bảo):
+   - Bắt buộc chuyển sang âm Hán-Việt chuẩn xác và viết hoa đúng quy tắc (VD: 李白 -> Lý Bạch, 长安 -> Trường An, 蜀山 -> Thục Sơn, 萧炎 -> Tiêu Viêm, 九阳神功 -> Cửu Dương Thần Công).
+   - Tuyệt đối KHÔNG dịch nghĩa thô cứng kiểu máy móc (convert).
+2. Thành ngữ & khẩu ngữ:
+   - Chuyển ngữ mượt mà theo cách diễn đạt tự nhiên của người Việt, giữ đúng sắc thái cảm xúc, không dịch sát từng chữ.
+`;
+            }
+
+            if (style === 'ancient') {
+                rules += `
+3. VĂN PHONG CỔ TRANG / TIÊN HIỆP / KIẾM HIỆP / CUNG ĐẤU:
+   - Sử dụng đại từ xưng hô cổ trang chuẩn xác theo vai vế: ta - ngươi, tại hạ - các hạ, bản cung, bổn vương, trẫm, thần thiếp, nô tỳ, công tử, cô nương, tiền bối, vãn bối, sư tôn, sư phụ, sư huynh/sư tỷ/sư muội, đạo hữu, hoàng thượng, vương gia, đại nhân...
+   - Dùng từ vựng cổ trang/tu tiên thuần thục, giàu hình ảnh (VD: 放肆 -> Hỗn xược / Cả gan, 告辞 -> Cáo từ, 领旨 -> Lĩnh chỉ, 救命之恩 -> Ơn cứu mạng, 渡劫 -> Độ kiếp, 筑基/金丹/元婴 -> Trúc Cơ/Kim Đan/Nguyên Anh, 灵气 -> Linh khí).
+   - Giữ giọng văn trang trọng, hào sảng hoặc uyển chuyển đúng chất phim cổ trang.`;
+            } else if (style === 'modern') {
+                rules += `
+3. VĂN PHONG HIỆN ĐẠI / ĐỜI THƯỜNG:
+   - Dùng đại từ xưng hô gần gũi, tự nhiên (tôi/mình/anh/chị/em/cậu/bạn/ông/bà...) phù hợp bối cảnh đời sống hiện đại.
+   - Tên người/địa danh tiếng Trung vẫn dùng âm Hán-Việt chuẩn để người xem dễ đọc.`;
+            } else {
+                rules += `
+3. TỰ ĐỘNG NHẬN DIỆN NGỮ CẢNH (CỔ TRANG HAY HIỆN ĐẠI):
+   - Nếu phát hiện bối cảnh phim cổ trang, tiên hiệp, kiếm hiệp, cung đấu (qua trang phục, cách xưng hô, từ ngữ), hãy TỰ ĐỘNG áp dụng văn phong cổ trang chuẩn (xưng hô ta/ngươi, công tử, cô nương, bản cung, đạo hữu, sư huynh... và thuật ngữ Hán-Việt mượt mà).
+   - Nếu là video hiện đại, vlog, tin tức, hãy dịch theo văn phong đời thường tự nhiên, trẻ trung nhưng vẫn giữ tên riêng Hán-Việt chuẩn.`;
+            }
+
+            return rules;
+        }
+
+        /**
+         * Gửi đoạn âm thanh và/hoặc khung hình video lên Gemini để phiên âm & dịch trực tiếp
+         */
+        async function translateWithGemini({ audioBase64 = null, audioMime = 'audio/webm', frameBase64 = null, frameOnly = false }) {
+            const srcLang = el.sourceLang.value;
+            const tgtLang = el.targetLang.value;
+            const styleRules = getTranslationStyleInstructions(srcLang, tgtLang);
+
+            const systemPrompt = `Bạn là chuyên gia biên dịch phụ đề phim và video chuyên nghiệp (đặc biệt am hiểu sâu sắc tiếng Trung, Hán-Việt và văn hóa phim cổ trang/tiên hiệp).
+Nhiệm vụ của bạn:
+- Ngôn ngữ nguồn dự kiến: ${srcLang} (nếu là Auto-detect thì tự nhận diện).
+- Ngôn ngữ đích cần dịch sang: ${tgtLang}.
+- Nếu có dữ liệu âm thanh: hãy nghe lời thoại trong đoạn âm thanh và dịch tự nhiên, ngắn gọn theo phong cách phụ đề phim sang ${tgtLang}.
+- Nếu có hình ảnh khung hình video: hãy kiểm tra xem có phụ đề cứng hoặc chữ quan trọng trên màn hình không (đặc biệt khi âm thanh im lặng hoặc chế độ chỉ quét ảnh).
+- Nếu hoàn toàn không có lời nói (chỉ là nhạc nền/tiếng ồn/im lặng) VÀ không có chữ đáng dịch trên hình, đặt "hasContent": false và để chuỗi rỗng.
+${styleRules}
+- Trả về đúng định dạng JSON được yêu cầu.`;
+// ... existing code ... -->
+        /**
+         * Gửi toàn bộ tệp video lên Gemini để lấy danh sách phụ đề có mốc thời gian chính xác
+         */
+        async function translateFullVideoWithGemini(file) {
+            const srcLang = el.sourceLang.value;
+            const tgtLang = el.targetLang.value;
+            const styleRules = getTranslationStyleInstructions(srcLang, tgtLang);
+            const base64Video = await blobToBase64(file);
+            const mimeType = file.type || 'video/mp4';
+
+            const systemPrompt = `Bạn là chuyên gia biên dịch phụ đề phim chuyên nghiệp (am hiểu sâu sắc tiếng Trung, âm Hán-Việt và ngôn ngữ cổ trang/kiếm hiệp/tiên hiệp).
+Hãy xem và nghe toàn bộ video được cung cấp, sau đó tạo danh sách phụ đề theo đúng mốc thời gian (giây):
+- Ngôn ngữ gốc: ${srcLang} (tự nhận diện nếu là Auto-detect).
+- Ngôn ngữ đích cần dịch sang: ${tgtLang}.
+- Bắt buộc dịch tự nhiên, súc tích, dễ đọc như phụ đề phim rạp, giữ thống nhất tên nhân vật và cách xưng hô xuyên suốt cả video.
+- Bao gồm cả lời thoại nói trong video và chữ/phụ đề quan trọng xuất hiện trên khung hình nếu có.
+${styleRules}
+- Trả về mảng JSON các đoạn phụ đề theo thứ tự thời gian tăng dần.`;
+// ... existing code ... -->
